@@ -199,6 +199,7 @@ textarea{resize:vertical;min-height:70px}
 
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:var(--charcoal);color:#fff;padding:13px 20px;border-radius:999px;font-size:13.5px;font-weight:500;box-shadow:var(--shadow-lg);opacity:0;pointer-events:none;transition:.25s;display:flex;align-items:center;gap:8px}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.error{background:#b3261e;border-radius:14px;max-width:min(560px,92vw)}
 
 /* Fondo institucional compartido: home pública y pantallas de login */
 .brand-bg{background:

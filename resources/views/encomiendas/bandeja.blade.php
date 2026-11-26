@@ -67,7 +67,7 @@
                     </dl>
 
                     @if($e->estado === 'recibida' && (auth()->user()->isAdministrativa() || auth()->user()->isAdmin()))
-                    <form method="POST" action="{{ route('encomiendas.reasignar', $e) }}" class="card pad reasignar-form">
+                    <form method="POST" action="{{ route('encomiendas.reasignar', $e) }}" class="card pad reasignar-form un-envio">
                         @csrf
                         <div class="grid">
                             <div class="field full">
@@ -93,10 +93,10 @@
                 </div>
             </div>
             <div class="foot no-print">
-                @if($e->estado === 'notificada' && $e->correo)
-                    <form method="POST" action="{{ route('encomiendas.notificar', $e) }}" style="display:inline">
+                @if(in_array($e->estado, ['en_administrativa', 'notificada'], true) && $e->correo)
+                    <form method="POST" action="{{ route('encomiendas.notificar', $e) }}" style="display:inline" class="un-envio">
                         @csrf
-                        <button type="submit" class="btn mail sm"><x-icon name="mail" :size="15" />Reenviar correo</button>
+                        <button type="submit" class="btn mail sm"><x-icon name="mail" :size="15" />{{ $e->estado === 'notificada' ? 'Reenviar correo' : 'Enviar correo' }}</button>
                     </form>
                 @endif
                 <span class="grow"></span>
@@ -130,6 +130,14 @@
 <script>
 document.querySelectorAll('.qr').forEach(el => {
     new QRCode(el, { text: el.dataset.qr, width: 160, height: 160, correctLevel: QRCode.CorrectLevel.M });
+});
+
+// Evita doble envío: el correo tarda unos segundos y un segundo clic reenviaba el formulario.
+document.querySelectorAll('form.un-envio').forEach(f => {
+    f.addEventListener('submit', () => {
+        const b = f.querySelector('button[type=submit]');
+        if (b) { b.disabled = true; b.lastChild.textContent = ' Procesando…'; }
+    });
 });
 
 function marcarEntregada(ev, form, sugerido) {

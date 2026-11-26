@@ -10,6 +10,7 @@ use App\Models\Encomienda;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -112,16 +113,20 @@ class EncomiendaController extends Controller
 
     public function reasignar(Request $request, Encomienda $encomienda): RedirectResponse
     {
-        abort_unless($encomienda->estado === 'recibida', 422, 'La encomienda ya fue reasignada.');
+        // Si ya se reasignó (doble clic, página desactualizada u otro usuario), no es un error:
+        // se informa y se vuelve a la bandeja en vez de mostrar un 422.
+        if ($encomienda->estado !== 'recibida') {
+            return back()->with('error', 'La encomienda '.$encomienda->codigo.' ya había sido reasignada.');
+        }
 
         $data = $request->validate([
             'dependencia_id' => ['required', 'exists:dependencias,id'],
         ]);
 
         $dependencia = Dependencia::findOrFail($data['dependencia_id']);
-        abort_if(!$dependencia->correo, 422, 'Esta dependencia no tiene correo configurado.');
-
-        $ajuste = Ajuste::actual();
+        if (!$dependencia->correo) {
+            return back()->with('error', 'La dependencia '.$dependencia->nombre.' no tiene correo configurado.');
+        }
 
         DB::transaction(function () use ($request, $encomienda, $dependencia) {
             $encomienda->update([
@@ -142,28 +147,52 @@ class EncomiendaController extends Controller
             ]);
         });
 
-        Mail::to($encomienda->correo)
-            ->send(new EncomiendaNotificacion($encomienda, $ajuste->estacion));
+        if (!$this->enviarCorreo($encomienda)) {
+            return back()->with('error', 'Encomienda reasignada a '.$dependencia->nombre.', pero el correo no se pudo enviar. Usa "Enviar correo" para reintentar.');
+        }
 
-        $encomienda->update(['estado' => 'notificada']);
-        $encomienda->historial()->create([
-            'estado' => 'notificada',
-            'por' => 'Correo automático',
-            'fecha' => now(),
-        ]);
-
-        return back()->with('status', 'Encomienda reasignada a '.$encomienda->dependencia->nombre.' y notificada por correo');
+        return back()->with('status', 'Encomienda reasignada a '.$dependencia->nombre.' y notificada por correo');
     }
 
     public function notificar(Request $request, Encomienda $encomienda): RedirectResponse
     {
-        if ($encomienda->estado === 'notificada' && $encomienda->correo) {
-            $ajuste = Ajuste::actual();
-            Mail::to($encomienda->correo)
-                ->send(new EncomiendaNotificacion($encomienda, $ajuste->estacion));
+        if (!in_array($encomienda->estado, ['en_administrativa', 'notificada'], true) || !$encomienda->correo) {
+            return back()->with('error', 'Esta encomienda no tiene un correo al cual notificar.');
         }
 
-        return back()->with('status', 'Correo reenviado');
+        if (!$this->enviarCorreo($encomienda)) {
+            return back()->with('error', 'No se pudo enviar el correo a '.$encomienda->correo.'. Revisa la configuración de correo del servidor.');
+        }
+
+        return back()->with('status', 'Correo enviado a '.$encomienda->correo);
+    }
+
+    /**
+     * Envía la notificación y, si sale bien, deja la encomienda como "notificada".
+     * Si el servidor de correo falla, registra el error y la deja "en_administrativa"
+     * para poder reintentar desde la bandeja.
+     */
+    private function enviarCorreo(Encomienda $encomienda): bool
+    {
+        try {
+            Mail::to($encomienda->correo)
+                ->send(new EncomiendaNotificacion($encomienda, Ajuste::actual()->estacion));
+        } catch (\Throwable $e) {
+            Log::error('Fallo al enviar correo de encomienda '.$encomienda->codigo.': '.$e->getMessage());
+
+            return false;
+        }
+
+        if ($encomienda->estado !== 'notificada') {
+            $encomienda->update(['estado' => 'notificada']);
+            $encomienda->historial()->create([
+                'estado' => 'notificada',
+                'por' => 'Correo automático',
+                'fecha' => now(),
+            ]);
+        }
+
+        return true;
     }
 
     public function entregar(Request $request, Encomienda $encomienda): RedirectResponse

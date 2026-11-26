@@ -74,6 +74,11 @@
 <script>setTimeout(()=>document.getElementById('toast').classList.remove('show'),2600);</script>
 @endif
 
+@if (session('error'))
+<div class="toast show error" id="toast-error"><x-icon name="mail" :size="16" />{{ session('error') }}</div>
+<script>setTimeout(()=>document.getElementById('toast-error').classList.remove('show'),7000);</script>
+@endif
+
 @yield('scripts')
 </body>
 </html>
