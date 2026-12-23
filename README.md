@@ -1,6 +1,6 @@
 # Encomiendas UNINAVARRA
 
-Sistema de recepción y seguimiento de encomiendas para UNINAVARRA (Laravel 10 + MySQL).
+Sistema de recepción y seguimiento de encomiendas para UNINAVARRA (Laravel 13 + MySQL).
 
 ## Funcionalidades
 
@@ -13,7 +13,7 @@ Sistema de recepción y seguimiento de encomiendas para UNINAVARRA (Laravel 10 +
 
 ## Stack
 
-PHP 8.1 · Laravel 10 · MySQL 8 · Blade + CSS propio (sin frameworks de frontend) · Laravel Breeze (auth).
+PHP 8.3+ · Laravel 13 · MySQL 8 · Blade + CSS propio (sin frameworks de frontend) · Laravel Breeze (auth).
 
 ## Instalación local
 
